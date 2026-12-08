@@ -63,4 +63,4 @@ npm run build && npm run test:smoke     # end-to-end in a real browser (needs Ch
 - **Change the default routine or targets:** `src/lib/seed.ts` (new installs only; existing data is edited in the app).
 - **Update dependencies:** `npm update`, then the tests.
 
-This app is a tracking tool, not medical advice. Calorie and macro targets are editable starting estimates.
+This app is a tracking tool, not medical advice.
