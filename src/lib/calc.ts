@@ -1,5 +1,5 @@
 import { addDays, diffDays, range, weekStart, weekday } from './dates'
-import type { FoodEntry, Kind, Macros, Session, SetRow, Template, WeightEntry } from './types'
+import type { Kind, Session, SetRow, Template, WeightEntry } from './types'
 
 export const LB_PER_KG = 2.2046226218
 export const lbToKg = (lb: number) => lb / LB_PER_KG
@@ -59,9 +59,9 @@ export interface ProgramPos {
 }
 export interface Phase { n: 1 | 2 | 3; name: string; weeks: string; focus: string[] }
 export const PHASES: Phase[] = [
-  { n: 1, name: 'Consistency', weeks: 'Weeks 1–4', focus: ['Establish nutrition tracking', 'Learn baseline working weights', 'Build training consistency', 'Target about 7,000–9,000 daily steps'] },
-  { n: 2, name: 'Progression', weeks: 'Weeks 5–8', focus: ['Progressively add weight or reps', 'Monitor weekly average weight', 'Adjust calorie targets only when appropriate'] },
-  { n: 3, name: 'Maintain strength & reassess', weeks: 'Weeks 9–12', focus: ['Keep protein high', 'Continue progressive resistance training', 'Compare waist measurements', 'Avoid extreme calorie restriction'] },
+  { n: 1, name: 'Consistency', weeks: 'Weeks 1–4', focus: ['Learn baseline working weights', 'Build training consistency', 'Weigh in each morning', 'Target about 7,000–9,000 daily steps'] },
+  { n: 2, name: 'Progression', weeks: 'Weeks 5–8', focus: ['Progressively add weight or reps', 'Monitor weekly average weight', 'Keep the workout streak going'] },
+  { n: 3, name: 'Maintain strength & reassess', weeks: 'Weeks 9–12', focus: ['Continue progressive resistance training', 'Compare waist measurements', 'Reassess your goal weight'] },
 ]
 /** Splits any program length into three equal phases (4/4/4 for 12 weeks). */
 export function phaseFor(week: number, weeks = 12): Phase {
@@ -78,34 +78,6 @@ export function programPos(startDate: string, date: string, weeks = 12): Program
   return { status: 'active', week, day, dayIndex, totalDays, daysUntilStart: 0, phase: phaseFor(week, weeks) }
 }
 
-export const ZERO: Macros = { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 }
-export function sumMacros(entries: Pick<FoodEntry, keyof Macros | 'servings'>[]): Macros {
-  return entries.reduce((t, e) => ({
-    calories: t.calories + e.calories * e.servings,
-    protein_g: t.protein_g + e.protein_g * e.servings,
-    carbs_g: t.carbs_g + e.carbs_g * e.servings,
-    fat_g: t.fat_g + e.fat_g * e.servings,
-  }), { ...ZERO })
-}
-export interface NutritionStats { daysLogged: number; avgCalories: number | null; avgProtein: number | null; calorieDaysMet: number; proteinDaysMet: number }
-/**
- * Averages only over days that have at least one entry: an untracked day is
- * unknown, not a zero-calorie day. "Met" = calories within ±10% of target,
- * protein at or above 90% of target.
- */
-export function nutritionStats(entries: FoodEntry[], from: string, to: string, calTarget: number, proteinTarget: number): NutritionStats {
-  const byDate = new Map<string, FoodEntry[]>()
-  for (const e of entries) if (e.date >= from && e.date <= to) byDate.set(e.date, [...(byDate.get(e.date) ?? []), e])
-  const days = [...byDate.values()].map(sumMacros)
-  const n = days.length
-  return {
-    daysLogged: n,
-    avgCalories: n ? days.reduce((a, d) => a + d.calories, 0) / n : null,
-    avgProtein: n ? days.reduce((a, d) => a + d.protein_g, 0) / n : null,
-    calorieDaysMet: days.filter(d => Math.abs(d.calories - calTarget) <= calTarget * 0.1).length,
-    proteinDaysMet: days.filter(d => d.protein_g >= proteinTarget * 0.9).length,
-  }
-}
 
 type Sched = Pick<Template, 'weekday' | 'kind' | 'archived'>[]
 const kindOn = (templates: Sched, date: string): Kind =>

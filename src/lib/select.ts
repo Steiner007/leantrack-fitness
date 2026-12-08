@@ -1,4 +1,4 @@
-import { sumMacros, targetText } from './calc'
+import { targetText } from './calc'
 import { weekday } from './dates'
 import { STARTING_WEIGHTS, uid } from './seed'
 import type { Data, DailyNote, Exercise, Session, SetRow, Template } from './types'
@@ -10,15 +10,13 @@ export const exercisesFor = (d: Data, templateId: string | undefined): Exercise[
 export const sessionFor = (d: Data, date: string): Session | undefined => d.workout_sessions.find(s => s.date === date)
 export const setsFor = (d: Data, sessionId: string): SetRow[] =>
   d.exercise_sets.filter(s => s.session_id === sessionId).sort((a, b) => a.position - b.position || a.set_number - b.set_number)
-export const foodOn = (d: Data, date: string) => d.food_entries.filter(f => f.date === date)
-export const dayTotals = (d: Data, date: string) => sumMacros(foodOn(d, date))
 export const weightOn = (d: Data, date: string) => d.weight_entries.find(w => w.date === date)
 export const latestWeight = (d: Data) => [...d.weight_entries].sort((a, b) => b.date.localeCompare(a.date))[0]
 export const measureOn = (d: Data, date: string) => d.body_measurements.find(m => m.date === date)
 /** The saved note row for a date, or a blank (unsaved) one with a fresh id. */
 const pendingNoteIds = new Map<string, string>() // keeps one id per date until the first save lands
 export const noteFor = (d: Data, date: string): DailyNote =>
-  d.daily_notes.find(n => n.date === date) ?? { id: pendingNoteIds.get(date) ?? (pendingNoteIds.set(date, uid()), pendingNoteIds.get(date)!), date, note: null, water_oz: 0, steps: null, exercise_calories: null }
+  d.daily_notes.find(n => n.date === date) ?? { id: pendingNoteIds.get(date) ?? (pendingNoteIds.set(date, uid()), pendingNoteIds.get(date)!), date, note: null, water_oz: 0, steps: null }
 
 export const datedSets = (d: Data) => {
   const dateOf = new Map(d.workout_sessions.map(s => [s.id, s.date]))

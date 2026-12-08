@@ -4,13 +4,13 @@ import { Bar as RBar, BarChart, CartesianGrid, ComposedChart, Line, LineChart, R
 import { CalendarDays, ClipboardCheck, Plus } from 'lucide-react'
 import { MeasureSheet, WeightSheet } from '../components/sheets'
 import { Btn, Card, Empty, Header, Stat, Tabs, Toggle, inputCls } from '../components/ui'
-import { lbToKg, lowerIsBetter, nutritionStats, personalBests, round, showWeight, sumMacros, weightSeries, weightTrend } from '../lib/calc'
+import { lbToKg, lowerIsBetter, personalBests, round, showWeight, weightSeries, weightTrend } from '../lib/calc'
 import { addDays, diffDays, fmt, range, today, weekStart } from '../lib/dates'
 import { datedSets } from '../lib/select'
 import { useStore } from '../lib/store'
 
 type Range = '7' | '30' | '84' | 'all'
-type Section = 'weight' | 'body' | 'training' | 'nutrition'
+type Section = 'weight' | 'body' | 'training'
 // One series hue plus a neutral; targets are labelled reference lines, so nothing relies on colour alone.
 const C = { series: '#4db8f0', raw: '#8a97a8', grid: '#273140', ref: '#eef2f6' }
 const axis = { stroke: C.grid, tick: { fill: '#8a97a8', fontSize: 11 }, tickLine: false }
@@ -23,7 +23,7 @@ export default function Progress() {
   const [section, setSection] = useState<Section>('weight')
   const to = today()
   const earliest = useMemo(() => {
-    const all = [...data.weight_entries, ...data.food_entries, ...data.workout_sessions, ...data.body_measurements].map(x => x.date)
+    const all = [...data.weight_entries, ...data.workout_sessions, ...data.body_measurements].map(x => x.date)
     return all.length ? all.reduce((m, d) => (d < m ? d : m)) : to
   }, [data, to])
   const from = rng === 'all' ? earliest : addDays(to, -(Number(rng) - 1))
@@ -37,7 +37,7 @@ export default function Progress() {
         </div>} />
       <Tabs value={rng} onChange={setRng} options={[{ value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '84', label: '12 weeks' }, { value: 'all', label: 'All time' }]} />
       <div className="flex gap-1.5 overflow-x-auto my-3 -mx-4 px-4" role="tablist">
-        {(['weight', 'body', 'training', 'nutrition'] as Section[]).map(s => (
+        {(['weight', 'body', 'training'] as Section[]).map(s => (
           <button key={s} role="tab" aria-selected={section === s} onClick={() => setSection(s)}
             className={`shrink-0 min-h-[40px] px-4 rounded-full text-sm capitalize border ${section === s ? 'bg-ink text-bg border-ink font-semibold' : 'border-line text-mute'}`}>{s}</button>
         ))}
@@ -45,7 +45,6 @@ export default function Progress() {
       {section === 'weight' && <WeightSection from={from} to={to} />}
       {section === 'body' && <BodySection from={from} to={to} />}
       {section === 'training' && <TrainingSection from={from} to={to} />}
-      {section === 'nutrition' && <NutritionSection from={from} to={to} />}
       <p className="text-[11px] text-mute mt-4">LeanTrack does not estimate body-fat percentage. Use your waist trend alongside the scale to judge change.</p>
     </div>
   )
@@ -267,43 +266,6 @@ function TrainingSection({ from, to }: { from: string; to: string }) {
           ))}
         </Card>
       )}
-    </div>
-  )
-}
-
-function NutritionSection({ from, to }: { from: string; to: string }) {
-  const { data, profile } = useStore()
-  const st = nutritionStats(data.food_entries, from, to, profile.calorie_target, profile.protein_target_g)
-  const daily = useMemo(() => range(from, to).map(d => {
-    const e = data.food_entries.filter(f => f.date === d)
-    return { date: d, calories: e.length ? Math.round(sumMacros(e).calories) : null }
-  }), [data.food_entries, from, to])
-  return (
-    <div>
-      <div className="grid grid-cols-2 gap-2 mb-3">
-        <Stat label="Avg calories" value={st.avgCalories == null ? '—' : Math.round(st.avgCalories).toLocaleString()} sub={`target ${profile.calorie_target.toLocaleString()}`} />
-        <Stat label="Avg protein" value={st.avgProtein == null ? '—' : `${Math.round(st.avgProtein)} g`} sub={`target ${profile.protein_target_g} g`} />
-        <Stat label="Calorie target met" value={`${st.calorieDaysMet} of ${st.daysLogged}`} sub="logged days within ±10%" />
-        <Stat label="Protein target met" value={`${st.proteinDaysMet} of ${st.daysLogged}`} sub="logged days at 90%+" />
-      </div>
-      <Card className="!p-3">
-        <div className="text-sm font-semibold mb-2">Daily calories</div>
-        {st.daysLogged === 0 ? <Empty>No food logged in this range.</Empty> : (
-          <div className="h-52" role="img" aria-label="Daily calories against target">
-            <ResponsiveContainer>
-              <BarChart data={daily} margin={{ top: 12, right: 8, left: -10, bottom: 0 }}>
-                <CartesianGrid stroke={C.grid} strokeDasharray="2 4" vertical={false} />
-                <XAxis dataKey="date" tickFormatter={tickDate} minTickGap={36} {...axis} />
-                <YAxis {...axis} axisLine={false} />
-                <Tooltip {...tip} cursor={{ fill: '#ffffff10' }} labelFormatter={d => fmt(String(d), { weekday: 'short', month: 'short', day: 'numeric' })} />
-                <ReferenceLine y={profile.calorie_target} stroke={C.ref} strokeOpacity={0.6} strokeDasharray="4 4" ifOverflow="extendDomain" label={{ value: 'Target', fill: '#eef2f6', fontSize: 10, position: 'insideTopRight' }} />
-                <RBar name="Calories" dataKey="calories" fill={C.series} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-        <p className="text-[11px] text-mute mt-2">Averages count only days with food logged; an untracked day is treated as unknown, not zero.</p>
-      </Card>
     </div>
   )
 }

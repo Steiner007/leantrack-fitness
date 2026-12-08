@@ -14,8 +14,7 @@ export const DEFAULT_PROFILE: Omit<Profile, 'id'> = {
   gym: 'Planet Fitness, Hastings, Michigan', workout_duration: '30–45 minutes',
   training_schedule: 'Four lifting days, two cardio/core days, one recovery day',
   main_goal: 'Lose belly fat and love handles while maintaining muscle and developing visible abs',
-  weight_unit: 'lb', calorie_target: 2150, protein_target_g: 160, fat_target_g: 65, carb_target_g: 231,
-  water_target_oz: 96, step_target: 8000, add_exercise_calories: false,
+  weight_unit: 'lb', water_target_oz: 96, step_target: 8000, equipped: {},
 }
 
 /**
@@ -92,7 +91,6 @@ const ROUTINE: { weekday: number; name: string; kind: Kind; ex: Ex[] }[] = [
 export const REMINDER_DEFAULTS: { kind: ReminderKind; label: string; time: string; weekday: number | null }[] = [
   { kind: 'weigh_in', label: 'Daily weigh-in', time: '07:00', weekday: null },
   { kind: 'workout', label: 'Workout', time: '17:00', weekday: null },
-  { kind: 'food', label: 'Food tracking', time: '20:00', weekday: null },
   { kind: 'waist', label: 'Weekly waist measurement', time: '07:30', weekday: 0 },
   { kind: 'review', label: 'Weekly review', time: '18:00', weekday: 0 },
 ]

@@ -5,7 +5,7 @@ import { MeasureSheet, WeightSheet } from '../components/sheets'
 import { Card, DateNav, Header, Num, inputCls, useRun } from '../components/ui'
 import { programPos, rollingAvg, showWeight } from '../lib/calc'
 import { today } from '../lib/dates'
-import { dayTotals, foodOn, measureOn, noteFor, sessionFor, setsFor, templateFor, weightOn } from '../lib/select'
+import { measureOn, noteFor, sessionFor, setsFor, templateFor, weightOn } from '../lib/select'
 import { useStore } from '../lib/store'
 
 export default function Day() {
@@ -19,8 +19,6 @@ export default function Day() {
   const s = sessionFor(data, date)
   const tpl = templateFor(data, date)
   const sets = s ? setsFor(data, s.id) : []
-  const food = foodOn(data, date)
-  const totals = dayTotals(data, date)
   const note = noteFor(data, date)
   const pos = programPos(program.start_date, date, program.weeks)
   const avg = rollingAvg(data.weight_entries, date)
@@ -38,7 +36,6 @@ export default function Day() {
         <Row label="Weight" value={w ? <>{showWeight(w.weight_lb, profile.weight_unit)}<span className="text-xs text-mute ml-1">avg {showWeight(avg, profile.weight_unit)}</span></> : 'Add'} onClick={() => setSheet('weight')} />
         <Row label="Waist" value={m?.waist_in != null ? `${m.waist_in} in` : m ? 'Other measurements' : 'Add'} onClick={() => setSheet('measure')} />
         <Row label="Workout" value={s ? `${s.name} · ${sets.filter(x => x.completed).length}/${sets.length} sets${s.completed_at ? ' ✓' : ''}` : tpl ? `${tpl.name} — not logged` : 'None'} onClick={() => nav(`/session/${date}`)} />
-        <Row label="Food" value={food.length ? `${Math.round(totals.calories).toLocaleString()} kcal · ${Math.round(totals.protein_g)} g protein` : 'Not logged'} onClick={() => nav(`/food?date=${date}`)} />
       </Card>
       <div className="grid grid-cols-2 gap-2 mb-3">
         <Card className="!p-3">

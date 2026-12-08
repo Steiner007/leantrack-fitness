@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
-  isPR, kgToLb, lbToKg, nutritionStats, personalBests, phaseFor, programPos, rollingAvg, sumMacros,
+  isPR, kgToLb, lbToKg, personalBests, phaseFor, programPos, rollingAvg,
   targetText, weekCompletion, weightSeries, weightTrend, workoutStreak,
 } from '../src/lib/calc'
 import { addDays, diffDays, parse, range, toStr, weekStart, weekday } from '../src/lib/dates'
 import { STARTING_WEIGHTS, buildSeed, nextMonday } from '../src/lib/seed'
 import { buildSets } from '../src/lib/select'
-import type { FoodEntry, WeightEntry } from '../src/lib/types'
+import type { WeightEntry } from '../src/lib/types'
 
 const w = (date: string, weight_lb: number): WeightEntry => ({ id: date, date, weight_lb })
-const food = (date: string, calories: number, protein_g: number, servings = 1): FoodEntry =>
-  ({ id: date + calories, date, meal: 'lunch', name: 'x', calories, protein_g, carbs_g: 0, fat_g: 0, servings, saved_food_id: null, source: 'manual' })
 
 describe('dates', () => {
   it('formats and parses local dates without shifting days', () => {
@@ -85,22 +83,6 @@ describe('program', () => {
   })
 })
 
-describe('nutrition', () => {
-  it('multiplies by servings when totalling', () => {
-    expect(sumMacros([food('d', 200, 20, 1.5), food('d', 100, 5)])).toMatchObject({ calories: 400, protein_g: 35 })
-    expect(sumMacros([])).toMatchObject({ calories: 0, protein_g: 0 })
-  })
-  it('averages over logged days only and counts days on target', () => {
-    const e = [food('2026-01-01', 2150, 160), food('2026-01-02', 1500, 100), food('2026-01-04', 2300, 150)]
-    const s = nutritionStats(e, '2026-01-01', '2026-01-07', 2150, 160)
-    expect(s.daysLogged).toBe(3)
-    expect(s.avgCalories).toBeCloseTo((2150 + 1500 + 2300) / 3, 6)
-    expect(s.calorieDaysMet).toBe(2) // 2150 and 2300 are within 10%
-    expect(s.proteinDaysMet).toBe(2) // 160 and 150 are >= 144
-    expect(nutritionStats([], '2026-01-01', '2026-01-07', 2150, 160).avgCalories).toBeNull()
-  })
-})
-
 describe('training', () => {
   const seed = buildSeed()
   const tpls = seed.workout_templates
@@ -112,7 +94,7 @@ describe('training', () => {
     expect(names(3)).toContain('Cable woodchops 2 × 12 / side')
     expect(names(3)).toContain('Plank 3 × 45 sec')
     expect(names(6)).toContain('Side plank 2 × 40 sec / side')
-    expect(seed.profiles[0]).toMatchObject({ calorie_target: 2150, protein_target_g: 160, fat_target_g: 65, carb_target_g: 231, start_weight_lb: 175, goal_weight_lb: 165, add_exercise_calories: false })
+    expect(seed.profiles[0]).toMatchObject({ start_weight_lb: 175, goal_weight_lb: 165, step_target: 8000 })
   })
   it('does not break streaks on recovery days', () => {
     // Fri, Sat done; Sunday is recovery; checking on Monday (not yet done).

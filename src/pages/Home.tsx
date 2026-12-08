@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Bell, CalendarDays, Check, Droplet, Dumbbell, Flame, Footprints, LineChart, Ruler, Scale, Utensils } from 'lucide-react'
+import { Bell, CalendarDays, Check, ChevronRight, Coins, Droplet, Dumbbell, Flame, Footprints, LineChart, Ruler, Scale, Trophy } from 'lucide-react'
 import { Bar, Btn, Card, Num, cx, useRun } from '../components/ui'
 import { MeasureSheet, WeightSheet } from '../components/sheets'
+import { Avatar } from '../components/avatar'
+import { useRewards } from '../components/rewardPop'
 import { programPos, round, rollingAvg, showWeight, weekCompletion, weightTrend, workoutStreak } from '../lib/calc'
 import { fmt, fmtLong, relLabel, today } from '../lib/dates'
 import { REMINDER_COPY, dueReminders } from '../lib/reminders'
-import { dayTotals, exercisesFor, latestWeight, noteFor, sessionFor, setsFor, templateFor } from '../lib/select'
+import { exercisesFor, latestWeight, noteFor, sessionFor, setsFor, templateFor } from '../lib/select'
 import { useStore } from '../lib/store'
 import { ARTIFACT } from '../lib/claudeBackend'
 
@@ -35,9 +37,8 @@ export default function Home() {
   const session = sessionFor(data, date)
   const sets = session ? setsFor(data, session.id) : []
   const doneSets = sets.filter(s => s.completed).length
-  const totals = dayTotals(data, date)
   const note = noteFor(data, date)
-  const budget = profile.calorie_target + (profile.add_exercise_calories ? note.exercise_calories ?? 0 : 0)
+  const rw = useRewards()
   const latest = latestWeight(data)
   const avg = rollingAvg(data.weight_entries, date)
   const trend = weightTrend(data.weight_entries, date, profile.goal_weight_lb)
@@ -102,6 +103,23 @@ export default function Home() {
         </div>
       )}
 
+      <Card className="mb-3" onClick={() => nav('/rewards')}>
+        <div className="flex items-center gap-3">
+          <Avatar stage={rw.stage.index} equipped={profile.equipped} size={56} />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-bold tnum">Level {rw.level.level} <span className="text-xs text-volt font-semibold">{rw.stage.title}</span></span>
+              <span className="text-sm font-semibold tnum inline-flex items-center gap-1"><Coins size={14} className="text-warn" />{rw.coins.toLocaleString()}</span>
+            </div>
+            <div className="my-1.5"><Bar value={rw.level.into} max={rw.level.needed} /></div>
+            <div className="flex justify-between text-xs text-mute tnum">
+              <span>{rw.todayXp > 0 ? <span className="text-volt">+{rw.todayXp} XP today</span> : 'Work out to earn the most XP'}</span>
+              <span className="inline-flex items-center">{rw.level.toNext} to Lv {rw.level.level + 1}<ChevronRight size={14} /></span>
+            </div>
+          </div>
+        </div>
+      </Card>
+
       <Card className="mb-3">
         <div className="flex items-center justify-between mb-1">
           <span className="text-[11px] uppercase tracking-wide text-mute">Today's workout</span>
@@ -114,41 +132,16 @@ export default function Home() {
         <Btn variant="primary" full onClick={startWorkout}>
           <Dumbbell size={18} /> {session?.completed_at ? 'View Workout' : session ? 'Continue Workout' : 'Start Workout'}
         </Btn>
+        {!session?.completed_at && tpl && tpl.kind !== 'recovery' && <p className="text-[11px] text-mute text-center mt-2">Worth +{tpl.kind === 'lifting' ? 100 : 70} XP plus 5 XP a set</p>}
       </Card>
 
       <div className="grid grid-cols-2 gap-2 mb-3">
-        <Btn onClick={() => nav('/food')}><Utensils size={18} /> Log Food</Btn>
+        <Btn onClick={() => nav('/rewards')}><Trophy size={18} /> Rewards</Btn>
         <Btn onClick={() => setSheet('weight')}><Scale size={18} /> Log Weight</Btn>
         <Btn onClick={() => setSheet('measure')}><Ruler size={18} /> Log Waist</Btn>
         <Btn onClick={() => nav('/progress')}><LineChart size={18} /> View Progress</Btn>
       </div>
 
-      <Card className="mb-3" onClick={() => nav('/food')}>
-        <div className="flex items-baseline justify-between">
-          <span className="text-[11px] uppercase tracking-wide text-mute">Calories</span>
-          <span className="text-xs text-mute tnum">target {budget.toLocaleString()}</span>
-        </div>
-        <div className="flex items-baseline gap-2 mt-1 mb-2">
-          <span className="text-3xl font-bold tnum">{Math.round(totals.calories).toLocaleString()}</span>
-          <span className={cx('text-sm tnum', budget - totals.calories < 0 ? 'text-warn' : 'text-mute')}>
-            {budget - totals.calories >= 0 ? `${Math.round(budget - totals.calories).toLocaleString()} remaining` : `${Math.round(totals.calories - budget).toLocaleString()} over`}
-          </span>
-        </div>
-        <Bar value={totals.calories} max={budget} />
-        <div className="flex items-baseline justify-between mt-4">
-          <span className="text-[11px] uppercase tracking-wide text-mute">Protein</span>
-          <span className="text-xs text-mute tnum">target {profile.protein_target_g} g</span>
-        </div>
-        <div className="flex items-baseline gap-2 mt-1 mb-2">
-          <span className="text-xl font-semibold tnum">{Math.round(totals.protein_g)} g</span>
-          <span className="text-sm text-mute tnum">{Math.max(0, Math.round(profile.protein_target_g - totals.protein_g))} g remaining</span>
-        </div>
-        <Bar value={totals.protein_g} max={profile.protein_target_g} color="bg-sky" />
-        <div className="flex gap-4 mt-3 text-xs text-mute tnum">
-          <span>Carbs {Math.round(totals.carbs_g)}/{profile.carb_target_g} g</span>
-          <span>Fat {Math.round(totals.fat_g)}/{profile.fat_target_g} g</span>
-        </div>
-      </Card>
 
       <Card className="mb-3" onClick={() => setSheet('weight')}>
         <div className="grid grid-cols-3 gap-2">

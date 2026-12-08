@@ -1,13 +1,14 @@
 import { Component, type ReactNode } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { Dumbbell, Home as HomeIcon, LineChart, User, Utensils, WifiOff } from 'lucide-react'
+import { Dumbbell, Home as HomeIcon, LineChart, Trophy, User, WifiOff } from 'lucide-react'
 import { Dialogs, ToastProvider, cx } from './components/ui'
+import { RewardPop } from './components/rewardPop'
 import { StoreProvider, useStore } from './lib/store'
 import Home from './pages/Home'
 import Workouts from './pages/Workouts'
 import EditSchedule from './pages/EditSchedule'
 import SessionPage from './pages/Session'
-import Food from './pages/Food'
+import Rewards from './pages/Rewards'
 import Progress from './pages/Progress'
 import CalendarPage from './pages/CalendarPage'
 import Day from './pages/Day'
@@ -17,7 +18,7 @@ import Checkin from './pages/Checkin'
 const NAV = [
   { to: '/', label: 'Home', icon: HomeIcon },
   { to: '/workouts', label: 'Workouts', icon: Dumbbell },
-  { to: '/food', label: 'Food', icon: Utensils },
+  { to: '/rewards', label: 'Rewards', icon: Trophy },
   { to: '/progress', label: 'Progress', icon: LineChart },
   { to: '/profile', label: 'Profile', icon: User },
 ]
@@ -48,13 +49,14 @@ function Shell() {
           <WifiOff size={14} /> You're offline. {backend.mode !== 'local' ? "You can look around, but changes can't be saved until you reconnect." : 'Everything still works and saves on this phone.'}
         </div>
       )}
+      <RewardPop />
       <Boundary k={loc.pathname}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/workouts" element={<Workouts />} />
           <Route path="/workouts/edit" element={<EditSchedule />} />
           <Route path="/session/:date" element={<SessionPage />} />
-          <Route path="/food" element={<Food />} />
+          <Route path="/rewards" element={<Rewards />} />
           <Route path="/progress" element={<Progress />} />
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/day/:date" element={<Day />} />

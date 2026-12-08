@@ -1,5 +1,4 @@
 export type Unit = 'reps' | 'sec' | 'min'
-export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack'
 export type Kind = 'lifting' | 'cardio' | 'recovery'
 
 interface Base { id: string; user_id?: string; created_at?: string }
@@ -11,8 +10,9 @@ export interface Profile extends Base {
   activity_level: string; experience: string; gym: string
   workout_duration: string; training_schedule: string; main_goal: string
   weight_unit: 'lb' | 'kg'
-  calorie_target: number; protein_target_g: number; fat_target_g: number; carb_target_g: number
-  water_target_oz: number; step_target: number; add_exercise_calories: boolean
+  water_target_oz: number; step_target: number
+  /** Shop items currently worn by the avatar, by slot. */
+  equipped?: Partial<Record<string, string>>
 }
 export interface Program extends Base { name: string; start_date: string; weeks: number; is_active: boolean }
 export interface Template extends Base { program_id: string | null; weekday: number; name: string; kind: Kind; archived: boolean }
@@ -32,40 +32,33 @@ export interface SetRow extends Base {
   set_number: number; target: string | null; unit: Unit
   weight_lb: number | null; reps: number | null; completed: boolean
 }
-export interface Macros { calories: number; protein_g: number; carbs_g: number; fat_g: number }
-export interface MealItem extends Macros { name: string; servings: number }
-export interface SavedFood extends Base, Macros {
-  kind: 'food' | 'meal'; name: string; serving_label: string | null
-  is_favorite: boolean; items: MealItem[]; source: string
-}
-export interface FoodEntry extends Base, Macros {
-  date: string; meal: Meal; name: string; servings: number; saved_food_id: string | null; source: string
-}
 export interface WeightEntry extends Base { date: string; weight_lb: number }
 export interface Measurement extends Base {
   date: string; waist_in: number | null; chest_in: number | null; arms_in: number | null
   hips_in: number | null; thighs_in: number | null
 }
-export interface DailyNote extends Base { date: string; note: string | null; water_oz: number; steps: number | null; exercise_calories: number | null }
-export type ReminderKind = 'weigh_in' | 'workout' | 'food' | 'waist' | 'review'
+export interface DailyNote extends Base { date: string; note: string | null; water_oz: number; steps: number | null }
+export type ReminderKind = 'weigh_in' | 'workout' | 'waist' | 'review'
 export interface Reminder extends Base { kind: ReminderKind; enabled: boolean; time_of_day: string; weekday: number | null }
 export interface Checkin extends Base {
   date: string; week_number: number; avg_weight_lb: number | null; weekly_change_lb: number | null
-  calorie_target_before: number | null; calorie_target_after: number | null; notes: string | null
+  notes: string | null
 }
+/** A shop item bought with coins. */
+export interface Purchase extends Base { item_id: string; cost: number; date: string }
 
 export interface Tables {
   profiles: Profile; programs: Program; workout_templates: Template; exercises: Exercise
-  workout_sessions: Session; exercise_sets: SetRow; saved_foods: SavedFood; food_entries: FoodEntry
+  workout_sessions: Session; exercise_sets: SetRow
   weight_entries: WeightEntry; body_measurements: Measurement
-  daily_notes: DailyNote; reminder_preferences: Reminder; weekly_checkins: Checkin
+  daily_notes: DailyNote; reminder_preferences: Reminder; weekly_checkins: Checkin; reward_purchases: Purchase
 }
 export type TableName = keyof Tables
 // Order matters: parents before children (used for inserts; reversed for deletes).
 export const TABLES: TableName[] = [
   'profiles', 'programs', 'workout_templates', 'exercises', 'workout_sessions', 'exercise_sets',
-  'saved_foods', 'food_entries', 'weight_entries', 'body_measurements',
-  'daily_notes', 'reminder_preferences', 'weekly_checkins',
+  'weight_entries', 'body_measurements',
+  'daily_notes', 'reminder_preferences', 'weekly_checkins', 'reward_purchases',
 ]
 export type Data = { [K in TableName]: Tables[K][] }
 export const emptyData = (): Data => Object.fromEntries(TABLES.map(t => [t, []])) as unknown as Data

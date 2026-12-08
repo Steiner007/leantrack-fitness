@@ -60,6 +60,9 @@ page = await ctx.newPage()
 const errors = []
 page.on('pageerror', e => errors.push(e.message))
 page.on('console', m => m.type() === 'error' && errors.push(m.text()))
+// Level-up pop-ups can appear after any save; close them whenever they block a step.
+let levelUps = 0
+await page.addLocatorHandler(page.getByRole('dialog', { name: /^Level \d+$/ }), async () => { levelUps++; await page.getByRole('button', { name: 'Nice' }).click() })
 page.on('dialog', d => { errors.push('native dialog used: ' + d.message()); d.dismiss() })
 if (ART) {
   // Stand-in for Claude's artifact runtime: a document store, asset store, viewer id and download prompt, kept in localStorage.
@@ -104,20 +107,21 @@ console.log(`LeanTrack smoke test (${exe})`)
 await step('dashboard loads with program week, targets and action buttons', async () => {
   await go('/')
   if (now.getDay() === 1) { await text('Week 1'); await text('Phase 1: Consistency') } else await text(`Begins ${new Date(now.getFullYear(), now.getMonth(), now.getDate() + ((8 - now.getDay()) % 7)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`)
-  for (const b of ['Start Workout', 'Log Food', 'Log Weight', 'Log Waist', 'View Progress']) await page.getByRole('button', { name: b }).waitFor()
-  await text('target 2,150')
-  await text('target 160 g')
+  for (const b of ['Start Workout', 'Rewards', 'Log Weight', 'Log Waist', 'View Progress']) await page.getByRole('button', { name: b }).waitFor()
+  await text('Level 1')
+  await text('Couch Starter')
+  assert(!(await page.getByText(/calorie|protein|log food/i).count()), 'food tracking should be gone')
 })
 
 await step('bottom navigation reaches every section', async () => {
-  for (const [label, heading] of [['Workouts', 'Workouts'], ['Food', 'Food'], ['Progress', 'Progress'], ['Profile', 'Profile'], ['Home', now.getDay() === 1 ? 'Week 1' : 'Starts in']]) {
+  for (const [label, heading] of [['Workouts', 'Workouts'], ['Rewards', 'Rewards'], ['Progress', 'Progress'], ['Profile', 'Profile'], ['Home', now.getDay() === 1 ? 'Week 1' : 'Starts in']]) {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: label }).click()
     await page.getByRole('heading', { level: 1 }).filter({ hasText: heading }).waitFor({ timeout: 5000 })
   }
 })
 
 await step('dashboard quick buttons open the right screens', async () => {
-  await page.getByRole('button', { name: 'Log Food' }).click(); await page.getByRole('heading', { name: 'Food' }).waitFor()
+  await page.getByRole('button', { name: 'Rewards' }).click(); await page.getByRole('heading', { name: 'Rewards' }).waitFor()
   await go('/'); await page.getByRole('button', { name: 'Log Waist' }).click(); await page.getByRole('heading', { name: 'Body measurements' }).waitFor()
   await go('/'); await page.getByRole('button', { name: 'View Progress' }).click(); await page.getByRole('heading', { name: 'Progress', exact: true }).waitFor()
   await go('/'); await page.getByRole('link', { name: 'Calendar' }).click(); await page.getByRole('heading', { name: 'Calendar' }).waitFor()
@@ -255,53 +259,32 @@ await step('schedule edits do not change logged history', async () => {
   assert((await page.getByLabel('Exercise name').first().inputValue()) === 'Hammer chest press', 'template edit not saved')
 })
 
-await step('food: manual entry totals correctly and persists', async () => {
-  await go('/food')
-  await text('Manual nutrition entry')
-  await page.getByRole('button', { name: 'Add to breakfast' }).click()
-  await text('Manual entry')
-  await page.getByPlaceholder('e.g. Greek yogurt, plain').fill('Greek yogurt')
-  await page.getByLabel('Calories', { exact: true }).fill('150')
-  await page.getByLabel('Protein', { exact: true }).fill('20')
-  await page.getByLabel('Carbs', { exact: true }).fill('8')
-  await page.getByLabel('Fat', { exact: true }).fill('4')
-  await page.getByLabel('Servings', { exact: true }).fill('2')
-  await page.getByRole('button', { name: 'Add food' }).click()
-  await toast('Food added')
-  await text('1,850 left of 2,150') // 2150 - 2 × 150
-  await text('40/160 g')
+await step('rewards: workouts earn XP and coins, level-up shows, and the shop works', async () => {
+  await go('/rewards')
+  // Two finished workouts and a PR were logged above, so XP and coins exist.
+  const xp = Number((await page.getByText(/[\d,]+ XP total/).first().textContent()).replace(/[^\d]/g, ''))
+  assert(xp >= 200, `expected at least 200 XP from two workouts, got ${xp}`)
+  await page.getByRole('tab', { name: 'History' }).click()
+  await text('Finished Upper Body A'); await text('New PR · Chest press machine')
+  await page.getByRole('tab', { name: 'Badges' }).click()
+  await text('First Rep'); await text('Earned')
+  await page.getByRole('tab', { name: 'Shop' }).click()
+  const before = Number((await page.getByLabel(/ coins$/).first().getAttribute('aria-label')).replace(/[^\d]/g, ''))
+  await page.getByRole('button', { name: 'Buy Red headband' }).click()
+  await toast('Bought Red headband')
+  await page.getByRole('button', { name: 'Red headband equipped' }).waitFor()
+  const after = Number((await page.getByLabel(/ coins$/).first().getAttribute('aria-label')).replace(/[^\d]/g, ''))
+  assert(after === before - 40, `coins should drop by 40 (was ${before}, now ${after})`)
   await reload()
-  await text('1,850 left of 2,150')
-})
-
-await step('food: search saved foods, adjust portion, save meal, repeat', async () => {
-  await page.getByRole('button', { name: 'Add to lunch' }).click()
-  await page.getByLabel('Search foods').fill('greek')
-  await page.getByRole('dialog').getByRole('button', { name: /Greek yogurt/ }).first().click()
-  await toast('Greek yogurt added')
-  await text('1,700 left of 2,150')
-  await page.getByRole('button', { name: /Greek yogurt/ }).last().click()
-  await page.getByRole('button', { name: 'More' }).click()
-  await text('Total: 188 kcal')
-  await page.getByRole('button', { name: 'Save changes' }).click()
-  await toast('Food updated')
-  await text('1,663 left of 2,150') // 2150 - 300 - 187.5 -> rounds to 1,663
-  await page.getByRole('button', { name: 'Save Breakfast as a meal' }).click()
-  await page.getByRole('alertdialog').getByRole('textbox').fill('Test meal')
-  await confirmDlg('Save')
-  await toast('Meal saved')
-  await page.getByRole('button', { name: 'Repeat day' }).click()
-  await page.getByRole('dialog').getByRole('button').nth(1).click() // first offered day = tomorrow
-  await page.getByRole('button', { name: /Repeat on 1 day/ }).click()
-  await toast('Repeated on 1 day')
-  await page.getByRole('button', { name: 'Next day' }).click()
-  await text('1,663 left of 2,150')
-  await page.getByRole('button', { name: 'Add to dinner' }).click()
-  await page.getByRole('tab', { name: 'Meals' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: /Test meal/ }).first().click()
-  await toast('Test meal added')
-  await text('1,363 left of 2,150')
-  await go('/'); await text('488') // today's dashboard calories (487.5)
+  await page.getByRole('tab', { name: 'Shop' }).click()
+  await page.getByRole('button', { name: 'Red headband equipped' }).waitFor()
+  // Logging weight shows a reward pill.
+  await go('/')
+  await page.getByRole('button', { name: 'Log Weight' }).click()
+  await page.getByRole('dialog').locator('input[type=date]').fill(back(1))
+  await page.getByLabel('Weight', { exact: true }).fill('175.0')
+  await page.getByRole('button', { name: 'Save weight' }).click()
+  await page.getByRole('status').filter({ hasText: '+10 XP' }).first().waitFor({ timeout: 5000 })
 })
 
 await step('measurements save and appear in day history', async () => {
@@ -329,8 +312,7 @@ await step('progress page draws charts for every range', async () => {
   assert((await page.getByLabel('Exercise').inputValue()) === 'Chest press machine', 'strength chart exercise missing')
   await page.locator('[aria-label="Top set weight for Chest press machine"] svg').waitFor()
   await page.getByText(/110/).first().waitFor() // personal record from the second session
-  await page.getByRole('tab', { name: 'nutrition' }).click()
-  await page.locator('[aria-label="Daily calories against target"] svg').waitFor()
+  assert(!(await page.getByRole('tab', { name: 'nutrition' }).count()), 'nutrition tab should be gone')
   await page.getByRole('tab', { name: 'body' }).click()
   await text('34.5')
   await text('does not estimate body-fat')
@@ -339,19 +321,19 @@ await step('progress page draws charts for every range', async () => {
 
 await step('profile: edits save, change the dashboard, and survive reload', async () => {
   await go('/profile')
-  const cal = page.locator('label', { hasText: 'Calories / day' }).locator('input')
-  await cal.fill('2100')
+  const steps = page.locator('label', { hasText: 'Steps' }).locator('input')
+  await steps.fill('9000')
   await page.locator('label', { hasText: 'Start date' }).locator('input').fill(back(8))
   await page.getByRole('button', { name: 'Save changes' }).click()
   await toast('Profile saved')
-  await go('/'); await text('Week 2'); await text('Day 2'); await text('target 2,100')
+  await go('/'); await text('Week 2'); await text('Day 2'); await text('target 9,000')
 })
 
-await step('weekly check-in never changes targets unless edited', async () => {
+await step('weekly check-in saves and pays XP', async () => {
   await go('/checkin')
   await page.getByRole('button', { name: /Save check-in/i }).click()
   await toast('Check-in saved')
-  await text('target 2,100')
+  await page.getByRole('status').filter({ hasText: '+30 XP' }).first().waitFor({ timeout: 5000 })
 })
 
 await step('reminders are optional and appear in-app when enabled', async () => {
@@ -379,7 +361,7 @@ await step('export downloads a JSON file with the saved data', async () => {
     for await (const c of await dl.createReadStream()) json += c
   }
   const j = JSON.parse(json)
-  assert(j.weight_entries.length === 2 && j.exercise_sets.length > 10 && j.food_entries.length >= 4 && !('progress_photos' in j), 'export is missing data')
+  assert(j.weight_entries.length === 3 && j.exercise_sets.length > 10 && j.reward_purchases.length === 1 && !('food_entries' in j) && !('progress_photos' in j), 'export is missing data')
 })
 
 if (!ART) await step('PWA manifest and service worker are served', async () => {
@@ -397,7 +379,7 @@ await step('offline banner appears when the connection drops', async () => {
 })
 
 await step('layout fits a phone screen with no sideways scrolling', async () => {
-  for (const p of ['/', '/workouts', '/food', '/progress', '/profile', '/calendar', `/day/${TODAY}`, `/session/${MON}`, '/workouts/edit', '/checkin']) {
+  for (const p of ['/', '/workouts', '/rewards', '/progress', '/profile', '/calendar', `/day/${TODAY}`, `/session/${MON}`, '/workouts/edit', '/checkin']) {
     await go(p)
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     assert(over <= 1, `${p} overflows horizontally by ${over}px`)
@@ -410,10 +392,10 @@ await step('delete all data wipes everything', async () => {
   await page.getByRole('dialog').locator('input').fill('DELETE')
   await page.getByRole('button', { name: 'Permanently delete' }).click()
   await page.getByRole('navigation', { name: 'Main' }).waitFor()
-  await text('No entries yet'); await text('target 2,150')
+  await text('No entries yet'); await text('Level 1')
   if (ART) {
     const left = await page.evaluate(() => Object.keys(JSON.parse(localStorage.mockdb)).length)
-    assert(left === 46, `expected a fresh 46-row seed after wipe, found ${left} rows`)
+    assert(left === 45, `expected a fresh 45-row seed after wipe, found ${left} rows`)
   }
 })
 
@@ -421,6 +403,8 @@ await step('no login screen and no photo features anywhere', async () => {
   await go('/')
   assert(!(await page.getByText(/sign in|password|photo/i).count()), 'login or photo UI still present')
 })
+
+await step('a level-up pop-up appeared at least once', async () => assert(levelUps > 0, 'no level-up seen'))
 
 await step('no JavaScript errors were logged', async () => {
   const real = errors.filter(e => !/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(e))

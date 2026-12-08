@@ -16,10 +16,8 @@ const TEXT_FIELDS: { key: TextKey; label: string }[] = [
   { key: 'gym', label: 'Primary gym' }, { key: 'workout_duration', label: 'Workout duration' },
   { key: 'training_schedule', label: 'Training schedule' }, { key: 'main_goal', label: 'Main goal' },
 ]
-type NumKey = 'calorie_target' | 'protein_target_g' | 'fat_target_g' | 'carb_target_g' | 'water_target_oz' | 'step_target'
+type NumKey = 'water_target_oz' | 'step_target'
 const TARGET_FIELDS: { key: NumKey; label: string }[] = [
-  { key: 'calorie_target', label: 'Calories / day' }, { key: 'protein_target_g', label: 'Protein (g)' },
-  { key: 'fat_target_g', label: 'Fat (g)' }, { key: 'carb_target_g', label: 'Carbs (g)' },
   { key: 'water_target_oz', label: 'Water (oz)' }, { key: 'step_target', label: 'Steps' },
 ]
 
@@ -48,7 +46,6 @@ export default function Profile() {
 
   const dirty = JSON.stringify(p) !== JSON.stringify(profile) || start !== program.start_date || weeks !== program.weeks
   const numsOk = p.height_in > 0 && p.start_weight_lb > 0 && p.goal_weight_lb > 0 && TARGET_FIELDS.every(f => p[f.key] >= 0) && !!weeks && weeks >= 1 && weeks <= 104
-  const macroCals = p.protein_target_g * 4 + p.carb_target_g * 4 + p.fat_target_g * 9
   const pos = programPos(start, today(), weeks ?? 12)
   const setNum = (key: keyof P, int = false) => (n: number | null) => setP(v => ({ ...v, [key]: n == null ? 0 : int ? Math.round(n) : n }))
   const setNullable = (key: 'later_goal_low_lb' | 'later_goal_high_lb') => (n: number | null) => setP(v => ({ ...v, [key]: n }))
@@ -129,17 +126,7 @@ export default function Profile() {
         <div className="grid grid-cols-2 gap-x-3">
           {TARGET_FIELDS.map(f => <Field key={f.key} label={f.label}><Num live value={p[f.key]} onCommit={setNum(f.key, true)} /></Field>)}
         </div>
-        <p className="text-xs text-mute mb-3">
-          These are editable starting estimates, not a measured maintenance calculation. Your macros add up to {macroCals.toLocaleString()} kcal
-          {Math.abs(macroCals - p.calorie_target) > 50 ? `, which is ${Math.abs(macroCals - p.calorie_target)} ${macroCals > p.calorie_target ? 'above' : 'below'} your calorie target.` : '.'}
-        </p>
-        <div className="flex items-center gap-3">
-          <div className="flex-1">
-            <div className="text-sm">Add exercise calories to food budget</div>
-            <div className="text-xs text-mute">Off by default. When on, calories you enter manually for a day are added to that day's target.</div>
-          </div>
-          <Toggle on={p.add_exercise_calories} onChange={v => setP(x => ({ ...x, add_exercise_calories: v }))} label="Add exercise calories to food budget" />
-        </div>
+        <p className="text-xs text-mute">Hitting each target earns bonus XP and coins.</p>
       </Section>
 
       <Section title="About you">
@@ -201,7 +188,7 @@ export default function Profile() {
 
       <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete everything?">
         <p className="text-sm leading-relaxed mb-3">
-          This permanently deletes your workouts, food log, weights, measurements and notes. It cannot be undone. Export first if you want a copy.
+          This permanently deletes your workouts, weights, measurements, notes, rewards and shop items. It cannot be undone. Export first if you want a copy.
         </p>
         <Field label='Type DELETE to confirm'><input className={inputCls} value={typed} autoCapitalize="characters" onChange={e => setTyped(e.target.value)} /></Field>
         <Btn full variant="danger" busy={busy === 'delete'} disabled={typed.trim() !== 'DELETE'} onClick={deleteAll}>Permanently delete</Btn>
